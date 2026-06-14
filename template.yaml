@@ -205,11 +205,35 @@ Resources:
         - Type: forward
           TargetGroupArn: !Ref TargetGroup
 
+  # IAM role allowing instances to be managed by Session Manager
+  InstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub '${AWS::StackName}-instance-role'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com   # only EC2 can assume this role
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Tags: [{ Key: Name, Value: !Sub '${AWS::StackName}-instance-role' }]
+
+  # Instance profile: the wrapper that lets EC2 use the role
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref InstanceRole]
+
   LaunchTemplate:
     Type: AWS::EC2::LaunchTemplate
     Properties:
       LaunchTemplateName: !Sub '${AWS::StackName}-lt'
       LaunchTemplateData:
+        IamInstanceProfile:
+          Arn: !GetAtt InstanceProfile.Arn
         InstanceType: !Ref InstanceType
         ImageId: !Ref LatestAmiId
         SecurityGroupIds: [!Ref InstanceSecurityGroup]
